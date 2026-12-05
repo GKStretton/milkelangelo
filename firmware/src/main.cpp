@@ -52,6 +52,14 @@ void wakeHandler(Sleep::SleepStatus lastSleepStatus) {
 	incrementStartupCounter();
 }
 
+// Called on the main loop after every broker (re)connect. Anything published
+// while disconnected may have been dropped, so resend the full state report
+// to make sure the backend isn't left acting on a stale one.
+bool onMqttConnect() {
+	Logger::Info("mqtt connected, resending state report");
+	return StateReport_ForceSend();
+}
+
 void setup()
 {
 	Serial.begin(9600);
@@ -72,6 +80,7 @@ void setup()
 	// register callback, then connect. Logger/StateReport publish through
 	// Mqtt, so nothing below this may call them until Mqtt::Init() has run.
 	Mqtt::SetTopicHandler(topicHandler);
+	Mqtt::SetOnConnectHandler(onMqttConnect);
 	Mqtt::Init();
 
 	Logger::SetLevel(Logger::DEBUG);
@@ -386,6 +395,9 @@ void loop()
 	Mqtt::Update();
 
 	Sleep::Update();
+	// Only let the network task reboot the chip (after a long wifi outage)
+	// while asleep, as a reboot de-energises the steppers mid-move.
+	Mqtt::SetRestartAllowed(Sleep::IsSleeping());
 	if (Sleep::IsSleeping())
 	{
 		StateReport_Update(&s);

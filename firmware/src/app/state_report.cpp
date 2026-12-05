@@ -90,9 +90,15 @@ void StateReport_Update(State *s) {
 	}
 }
 
-void StateReport_ForceSend() {
-	Mqtt::PublishProto(TOPIC_STATE_REPORT_RAW, machine_StateReport_fields, &stateReport);
+bool StateReport_ForceSend() {
+	// Only clear hasChanged once the report is actually queued, so a report
+	// dropped on a full queue is retried by the next StateReport_Update().
+	if (!Mqtt::PublishProto(TOPIC_STATE_REPORT_RAW, machine_StateReport_fields, &stateReport)) {
+		hasChanged = true;
+		return false;
+	}
 	hasChanged = false;
+	return true;
 }
 
 /*
