@@ -1,6 +1,7 @@
 import { AppBar, Link, Toolbar, Typography } from "@mui/material";
-import { PrecisionManufacturing, Videocam, VideocamOff, Podcasts, PausePresentation } from "@mui/icons-material";
+import { PrecisionManufacturing, Videocam, VideocamOff, Podcasts, PausePresentation, Circle } from "@mui/icons-material";
 import { useSessionStatus, useStreamStatus } from "../util/hooks";
+import { useGooHealth } from "../util/goo";
 import { NavLink } from "react-router-dom";
 
 // remote control page served by goo's public api
@@ -33,6 +34,7 @@ const nav = (
 export default function Header() {
   const streamStatus = useStreamStatus();
   const sessionStatus = useSessionStatus();
+  const gooHealthy = useGooHealth();
 
   const sessionId = !sessionStatus
     ? "UNKOWN"
@@ -65,6 +67,14 @@ export default function Header() {
         )}
 
         {nav}
+
+        <Circle
+          fontSize="small"
+          sx={{ margin: 1, color: gooHealthy === null ? "grey.400" : gooHealthy ? "success.light" : "error.main" }}
+        />
+        <Typography variant="h6" marginRight="1.5rem">
+          {gooHealthy === null ? "GOO ?" : gooHealthy ? "GOO OK" : "GOO DOWN"}
+        </Typography>
 
         {sessionStatus?.complete === false && sessionStatus?.paused === false && (
           <>

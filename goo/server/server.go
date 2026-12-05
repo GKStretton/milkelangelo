@@ -56,6 +56,12 @@ func getVideoPath(sessionId uint64, r *http.Request) (string, error) {
 
 func Start() {
 	go func() {
+		http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+			cors(w)
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte("ok"))
+		})
 		http.HandleFunc("/list-session-videos", func(w http.ResponseWriter, r *http.Request) {
 			cors(w)
 			sessionId, err := getSessionId(r)

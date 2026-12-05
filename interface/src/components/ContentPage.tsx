@@ -4,9 +4,7 @@ import StateReport from './StateReport';
 import { Button, MenuItem, Select, Typography } from '@mui/material';
 import MqttContext from '../util/mqttContext';
 import { TOPIC_GENERATE_CONTENT, TRIGGER_UPLOAD_FROM_CONTENT_PLAN } from '../topics_backend/topics_backend';
-
-const SERVER =
-  process.env.REACT_APP_GOO_URL ?? `http://${window.location.hostname}:8089`;
+import { GOO_URL as SERVER } from '../util/goo';
 
 function ContentPage() {
   const { client: c } = useContext(MqttContext);
