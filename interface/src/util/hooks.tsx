@@ -1,5 +1,6 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import MqttContext from "./mqttContext";
+import { useError } from "../components/ErrorManager";
 import {
   StateReport,
   SessionStatus,
@@ -100,10 +101,7 @@ export function useVialProfiles(): [VialProfileCollection | null, (collection: V
   };
 
   const msg: Buffer | null = useProtoTopic(TOPIC_KV_GET_RESP + KV_KEY_ALL_VIAL_PROFILES);
-  if (!msg || msg.toString() == "") return [null, pub];
-
-  const obj = JSON.parse(msg.toString());
-  const profile = obj ? VialProfileCollection.fromJSON(obj) : null;
+  const profile = useParsedJSON(msg, VialProfileCollection.fromJSON, "VialProfileCollection");
 
   return [profile, pub];
 }
@@ -135,12 +133,33 @@ export function useSystemVialProfiles(): [
   };
 
   const msg: Buffer | null = useProtoTopic(TOPIC_KV_GET_RESP + KV_KEY_SYSTEM_VIAL_PROFILES);
-  if (!msg || msg.toString() == "") return [null, pub];
-
-  const obj = JSON.parse(msg.toString());
-  const profile = obj ? SystemVialConfiguration.fromJSON(obj) : null;
+  const profile = useParsedJSON(msg, SystemVialConfiguration.fromJSON, "SystemVialConfiguration");
 
   return [profile, pub];
+}
+
+// Parses a JSON MQTT payload without throwing during render. On bad JSON it
+// returns null and shows an error toast instead of crashing the page.
+function useParsedJSON<T>(msg: Buffer | null, fromJSON: (obj: any) => T, label: string): T | null {
+  const error = useError();
+  const raw = msg ? msg.toString() : "";
+
+  const [value, parseError] = useMemo((): [T | null, string | null] => {
+    if (raw === "") return [null, null];
+    try {
+      const obj = JSON.parse(raw);
+      return [obj ? fromJSON(obj) : null, null];
+    } catch (e) {
+      console.error(`failed to parse ${label} JSON:`, e, raw);
+      return [null, `Failed to parse ${label}: ${e instanceof Error ? e.message : String(e)}`];
+    }
+  }, [raw]);
+
+  useEffect(() => {
+    if (parseError) error(parseError);
+  }, [parseError]);
+
+  return value;
 }
 
 interface ProtoMethods<T> {
