@@ -3,9 +3,13 @@
 package vialprofiles
 
 import (
+	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gkstretton/asol-protos/go/machinepb"
 	"github.com/gkstretton/asol-protos/go/topics_backend"
@@ -44,6 +48,35 @@ func Start(sm *session.SessionManager, stateUpdater types.GooStateUpdater) {
 
 	// update public api copy of profiles on startup
 	updatePublicProfiles(stateUpdater)
+
+	// keep public api copy in sync with kv edits (via mqtt or direct file edits)
+	go watchProfileKeys(stateUpdater)
+}
+
+// polls the vial profile kv keys and refreshes the public api copy when either
+// changes. Polling (rather than hooking kv set) also catches files edited on disk.
+func watchProfileKeys(stateUpdater types.GooStateUpdater) {
+	var lastAll, lastSystem []byte
+	// read files directly: keyvalue.Get logs on every missing key
+	readKey := func(key string) []byte {
+		b, _ := os.ReadFile(filepath.Join(filesystem.GetKeyValueStorePath(), key))
+		return b
+	}
+	read := func() ([]byte, []byte) {
+		return readKey(topics_backend.KV_KEY_ALL_VIAL_PROFILES),
+			readKey(topics_backend.KV_KEY_SYSTEM_VIAL_PROFILES)
+	}
+	lastAll, lastSystem = read()
+
+	for range time.Tick(2 * time.Second) {
+		all, system := read()
+		if bytes.Equal(all, lastAll) && bytes.Equal(system, lastSystem) {
+			continue
+		}
+		lastAll, lastSystem = all, system
+		fmt.Println("vial profiles changed in kv, updating public state")
+		updatePublicProfiles(stateUpdater)
+	}
 }
 
 func updatePublicProfiles(stateUpdater types.GooStateUpdater) {
@@ -55,6 +88,12 @@ func updatePublicProfiles(stateUpdater types.GooStateUpdater) {
 	stateUpdater.UpdateState(func(state *types.GooState) {
 		profiles := map[int]*types.VialProfile{}
 		for pos, profile := range snapshot.Profiles {
+			// nil when the position's profile id isn't in the collection,
+			// e.g. if the collection failed to parse
+			if profile == nil {
+				profiles[int(pos)] = nil
+				continue
+			}
 			profiles[int(pos)] = &types.VialProfile{
 				ID:           int(profile.Id),
 				Name:         profile.Name,
@@ -131,6 +170,9 @@ func GetVialOptionsAndMap() ([]string, map[uint64]string) {
 	options := []string{}
 	vialPosToName := map[uint64]string{}
 	for posNo, profile := range vialConfig.GetProfiles() {
+		if profile == nil {
+			continue
+		}
 		vialPosToName[posNo] = profile.Name
 		options = append(options, strings.ToLower(profile.Name))
 	}
