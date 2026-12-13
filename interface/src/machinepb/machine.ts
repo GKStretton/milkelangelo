@@ -859,6 +859,7 @@ export enum VialProfile_VialFluid {
   VIAL_FLUID_EMULSIFIER = 2,
   VIAL_FLUID_AIR = 3,
   VIAL_FLUID_SOLVENT = 4,
+  VIAL_FLUID_OIL = 5,
   UNRECOGNIZED = -1,
 }
 
@@ -879,6 +880,9 @@ export function vialProfile_VialFluidFromJSON(object: any): VialProfile_VialFlui
     case 4:
     case "VIAL_FLUID_SOLVENT":
       return VialProfile_VialFluid.VIAL_FLUID_SOLVENT;
+    case 5:
+    case "VIAL_FLUID_OIL":
+      return VialProfile_VialFluid.VIAL_FLUID_OIL;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -898,6 +902,8 @@ export function vialProfile_VialFluidToJSON(object: VialProfile_VialFluid): stri
       return "VIAL_FLUID_AIR";
     case VialProfile_VialFluid.VIAL_FLUID_SOLVENT:
       return "VIAL_FLUID_SOLVENT";
+    case VialProfile_VialFluid.VIAL_FLUID_OIL:
+      return "VIAL_FLUID_OIL";
     case VialProfile_VialFluid.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";

@@ -324,6 +324,7 @@ message VialProfile {
 		VIAL_FLUID_EMULSIFIER = 2;
 		VIAL_FLUID_AIR = 3;
 		VIAL_FLUID_SOLVENT = 4;
+		VIAL_FLUID_OIL = 5;
 	}
 	VialFluid vial_fluid = 12;
 

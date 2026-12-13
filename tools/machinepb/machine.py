@@ -122,6 +122,7 @@ class VialProfileVialFluid(betterproto.Enum):
     VIAL_FLUID_EMULSIFIER = 2
     VIAL_FLUID_AIR = 3
     VIAL_FLUID_SOLVENT = 4
+    VIAL_FLUID_OIL = 5
 
 
 @dataclass

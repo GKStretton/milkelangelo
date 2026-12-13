@@ -125,7 +125,8 @@ typedef enum _machine_VialProfile_VialFluid {
     /* Above and inside test tube positions
  Note; INSIDE positions are valid for a range of z values, determined outside Navigation. */
     machine_VialProfile_VialFluid_VIAL_FLUID_AIR = 3, 
-    machine_VialProfile_VialFluid_VIAL_FLUID_SOLVENT = 4 
+    machine_VialProfile_VialFluid_VIAL_FLUID_SOLVENT = 4, 
+    machine_VialProfile_VialFluid_VIAL_FLUID_OIL = 5 
 } machine_VialProfile_VialFluid;
 
 /* Struct definitions */
@@ -387,8 +388,8 @@ typedef struct _machine_VialProfileCollection_ProfilesEntry {
 #define _machine_EmailRecipient_ARRAYSIZE ((machine_EmailRecipient)(machine_EmailRecipient_EMAIL_RECIPIENT_SOCIAL_NOTIFICATIONS+1))
 
 #define _machine_VialProfile_VialFluid_MIN machine_VialProfile_VialFluid_VIAL_FLUID_UNDEFINED
-#define _machine_VialProfile_VialFluid_MAX machine_VialProfile_VialFluid_VIAL_FLUID_SOLVENT
-#define _machine_VialProfile_VialFluid_ARRAYSIZE ((machine_VialProfile_VialFluid)(machine_VialProfile_VialFluid_VIAL_FLUID_SOLVENT+1))
+#define _machine_VialProfile_VialFluid_MAX machine_VialProfile_VialFluid_VIAL_FLUID_OIL
+#define _machine_VialProfile_VialFluid_ARRAYSIZE ((machine_VialProfile_VialFluid)(machine_VialProfile_VialFluid_VIAL_FLUID_OIL+1))
 
 
 #ifdef __cplusplus
