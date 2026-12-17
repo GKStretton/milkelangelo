@@ -37,9 +37,9 @@ const collectionDrops = 3
 const (
 	// MaxBowlSpeed is the fastest the bowl may be spun remotely, steps/sec
 	// either way
-	MaxBowlSpeed float32 = 1000
+	MaxBowlSpeed float32 = 2000
 	// bowlAcceleration is in steps/sec^2
-	bowlAcceleration float32 = 150
+	bowlAcceleration float32 = 500
 )
 
 var (

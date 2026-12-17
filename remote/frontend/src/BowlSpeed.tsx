@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // matches control.MaxBowlSpeed in goo
-const MAX_SPEED = 1000;
+const MAX_SPEED = 2000;
 // wait for the slider to settle before sending
 const SEND_DELAY_MS = 300;
 // show the sent speed until the robot reports it, or give up after this

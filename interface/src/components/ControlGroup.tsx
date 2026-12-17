@@ -111,10 +111,10 @@ export default function ControlGroup() {
 	});
 	const bowlSpeedMarks = Array.from({ length: 9 }, (_, i) => {
 		i = i - 4; // Adjust to have negative and positive values
-		return { value: i * 250, label: `${i *250}` };
+		return { value: i * 500, label: `${i * 500}` };
 	});
 	const bowlAccelMarks = Array.from({ length: 6 }, (_, i) => {
-		return { value: i * 100, label: `${i * 100}` };
+		return { value: i * 200, label: `${i * 200}` };
 	});
 
 	const isAwake: boolean =
@@ -461,8 +461,8 @@ export default function ControlGroup() {
 						onChange={(e, value) =>
 							typeof value === "number" ? setBowlSpeed(value) : null
 						}
-						min={-1000}
-						max={1000} // Adjust the max value according to your requirements
+						min={-2000}
+						max={2000} // Adjust the max value according to your requirements
 						step={50}
 						marks={bowlSpeedMarks}
 						valueLabelDisplay="auto"
@@ -478,7 +478,7 @@ export default function ControlGroup() {
 							typeof value === "number" ? setBowlAcceleration(value) : null
 						}
 						min={0}
-						max={500}
+						max={1000}
 						step={10}
 						marks={bowlAccelMarks}
 						valueLabelDisplay="auto"

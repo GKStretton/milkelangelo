@@ -249,8 +249,8 @@ paths:
                 speed:
                   type: number
                   format: float
-                  minimum: -1000
-                  maximum: 1000
+                  minimum: -2000
+                  maximum: 2000
                   description: Steps per second, negative for reverse, 0 to stop
       responses:
         202:
