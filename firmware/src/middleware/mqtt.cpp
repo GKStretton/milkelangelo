@@ -12,7 +12,12 @@ namespace Mqtt {
 
 		const char *MQTT_BROKER = "192.168.1.102";
 		const int MQTT_PORT = 1883;
-		const char *MQTT_CLIENT_ID = "milkelangelo-outer";
+		// Client IDs must be unique per board: a second board using the
+		// same ID makes the broker kick the first on every connect (firing
+		// its last-will), and the two then fight forever. Init() appends the
+		// last 3 MAC bytes to this prefix.
+		const char *MQTT_CLIENT_ID_PREFIX = "milkelangelo-outer";
+		char mqttClientId[32];
 		// "mega/req/#" matches the legacy topic namespace (see
 		// ../extras/topics_firmware/topics_firmware.h) that the existing
 		// backend/UI already expects, plus this firmware's own
@@ -35,8 +40,18 @@ namespace Mqtt {
 		// While wifi is down, force a disconnect+begin this often rather than
 		// relying solely on the core's auto-reconnect, which can get stuck.
 		const unsigned long WIFI_KICK_MS = 15000;
-		// After this long without wifi, restart the chip (if allowed).
-		const unsigned long WIFI_RESTART_MS = 3UL * 60UL * 1000UL;
+		// After this long without wifi, restart the chip (if allowed). The
+		// 15s kicks rarely help after the first minute; a restart does.
+		const unsigned long WIFI_RESTART_MS = 60UL * 1000UL;
+		// Wifi can report connected while the broker is unreachable (e.g.
+		// the AP has silently dropped us, so connects fail with rc=-2). After
+		// this long failing to reach the broker with wifi "up", force a fresh
+		// association.
+		const unsigned long BROKER_WIFI_KICK_MS = 60UL * 1000UL;
+		// And after this long, restart the chip (if allowed). Longer than
+		// the wifi case, since a broker that's genuinely down won't be fixed
+		// by restarting us.
+		const unsigned long BROKER_RESTART_MS = 5UL * 60UL * 1000UL;
 		// Max queued messages published per task pass, so client.loop()
 		// (keepalive/dead-connection detection) and wifi/mqtt upkeep always
 		// get to run even while the main loop keeps the queue topped up.
@@ -59,10 +74,13 @@ namespace Mqtt {
 
 		// Survives ESP.restart() (but not power loss), so the boot message
 		// can say why we restarted ourselves.
-		const uint32_t RTC_NOTE_MAGIC = 0x6d696c6b;  // "milk"
+		// Bump the magic whenever RtcNote's layout changes.
+		const uint32_t RTC_NOTE_MAGIC = 0x6d696c6c;
+		enum RestartCause : uint32_t { RESTART_WIFI = 1, RESTART_BROKER = 2 };
 		struct RtcNote {
 			uint32_t magic;
-			uint32_t wifiDownMs;
+			uint32_t cause;
+			uint32_t downMs;
 			uint32_t lastDisconnectReason;
 		};
 		RTC_NOINIT_ATTR RtcNote rtcNote;
@@ -89,6 +107,7 @@ namespace Mqtt {
 		volatile uint32_t lastDisconnectReason = 0;
 		volatile uint32_t wifiOutages = 0;
 		volatile uint32_t wifiKicks = 0;
+		volatile uint32_t brokerKicks = 0;
 		volatile uint32_t mqttConnects = 0;
 		volatile uint32_t inboundDropped = 0;
 		volatile uint32_t outboundDropped = 0;
@@ -108,6 +127,10 @@ namespace Mqtt {
 		unsigned long wifiDownSince = 0;
 		unsigned long lastWifiKick = 0;
 		unsigned long lastMqttAttempt = 0;
+		// Set while wifi is up but the broker can't be reached.
+		bool brokerDown = false;
+		unsigned long brokerDownSince = 0;
+		unsigned long lastBrokerKick = 0;
 
 		const char *resetReasonStr(esp_reset_reason_t r) {
 			switch (r) {
@@ -184,14 +207,16 @@ namespace Mqtt {
 
 		void publishBoot() {
 			char buf[384];
-			char note[64] = "";
+			char note[128] = "";
 			if (rtcNoteValid) {
-				snprintf(note, sizeof(note), ",\"wifi_restart_down_ms\":%lu,\"wifi_restart_reason\":%lu",
-					(unsigned long) bootRtcNote.wifiDownMs, (unsigned long) bootRtcNote.lastDisconnectReason);
+				snprintf(note, sizeof(note),
+					",\"restart_cause\":\"%s\",\"restart_down_ms\":%lu,\"restart_wifi_reason\":%lu",
+					bootRtcNote.cause == RESTART_BROKER ? "broker" : "wifi",
+					(unsigned long) bootRtcNote.downMs, (unsigned long) bootRtcNote.lastDisconnectReason);
 			}
 			snprintf(buf, sizeof(buf),
-				"{\"reset_reason\":\"%s\",\"boots\":%lu,\"ip\":\"%s\",\"gw\":\"%s\",\"mac\":\"%s\",\"built\":\"%s %s\"%s}",
-				resetReasonStr(resetReason), (unsigned long) bootCount,
+				"{\"reset_reason\":\"%s\",\"boots\":%lu,\"client_id\":\"%s\",\"ip\":\"%s\",\"gw\":\"%s\",\"mac\":\"%s\",\"built\":\"%s %s\"%s}",
+				resetReasonStr(resetReason), (unsigned long) bootCount, mqttClientId,
 				WiFi.localIP().toString().c_str(), WiFi.gatewayIP().toString().c_str(),
 				WiFi.macAddress().c_str(), __DATE__, __TIME__, note);
 			bootPublished = publishOrAbandon(TOPIC_BOOT, buf, true);
@@ -205,15 +230,33 @@ namespace Mqtt {
 			char buf[384];
 			snprintf(buf, sizeof(buf),
 				"{\"ip\":\"%s\",\"up_s\":%lu,\"rssi\":%d,\"heap\":%lu,\"min_heap\":%lu,\"loop_age_ms\":%lu,"
-				"\"wifi_outages\":%lu,\"wifi_kicks\":%lu,\"last_disc_reason\":%lu,\"mqtt_connects\":%lu,"
+				"\"wifi_outages\":%lu,\"wifi_kicks\":%lu,\"broker_kicks\":%lu,\"last_disc_reason\":%lu,\"mqtt_connects\":%lu,"
 				"\"drop_in\":%lu,\"drop_out\":%lu,\"pub_fail\":%lu,\"conn_aborts\":%lu}",
 				WiFi.localIP().toString().c_str(), now / 1000, (int) WiFi.RSSI(),
 				(unsigned long) ESP.getFreeHeap(), (unsigned long) ESP.getMinFreeHeap(), loopAge,
-				(unsigned long) wifiOutages, (unsigned long) wifiKicks,
+				(unsigned long) wifiOutages, (unsigned long) wifiKicks, (unsigned long) brokerKicks,
 				(unsigned long) lastDisconnectReason, (unsigned long) mqttConnects,
 				(unsigned long) inboundDropped, (unsigned long) outboundDropped,
 				(unsigned long) publishFailed, (unsigned long) connAborts);
 			publishOrAbandon(TOPIC_HEARTBEAT, buf);
+		}
+
+		// Records why we're restarting (it survives ESP.restart(), and is
+		// reported in the next boot message), then restarts.
+		void restartChip(RestartCause cause, unsigned long downMs) {
+			rtcNote.magic = RTC_NOTE_MAGIC;
+			rtcNote.cause = cause;
+			rtcNote.downMs = downMs;
+			rtcNote.lastDisconnectReason = lastDisconnectReason;
+			delay(100);
+			ESP.restart();
+		}
+
+		// Forces a fresh association; maintainWifi() takes over from the
+		// resulting disconnect.
+		void kickWifi() {
+			WiFi.disconnect();
+			WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 		}
 
 		// Returns true if wifi is connected. Otherwise drives recovery:
@@ -243,11 +286,7 @@ namespace Mqtt {
 
 			if (now - wifiDownSince >= WIFI_RESTART_MS && restartAllowed) {
 				Serial.println("wifi down for " + String(now - wifiDownSince) + "ms, restarting");
-				rtcNote.magic = RTC_NOTE_MAGIC;
-				rtcNote.wifiDownMs = now - wifiDownSince;
-				rtcNote.lastDisconnectReason = lastDisconnectReason;
-				delay(100);
-				ESP.restart();
+				restartChip(RESTART_WIFI, now - wifiDownSince);
 			}
 
 			if (now - lastWifiKick >= WIFI_KICK_MS) {
@@ -255,8 +294,7 @@ namespace Mqtt {
 				wifiKicks++;
 				Serial.println("wifi still down after " + String(now - wifiDownSince) +
 					"ms, forcing reconnect");
-				WiFi.disconnect();
-				WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+				kickWifi();
 			}
 			return false;
 		}
@@ -266,7 +304,14 @@ namespace Mqtt {
 		// recovery and diagnostics keep running during a broker outage.
 		bool maintainMqtt(unsigned long now) {
 			if (client.connected()) {
+				brokerDown = false;
 				return true;
+			}
+
+			if (!brokerDown) {
+				brokerDown = true;
+				brokerDownSince = now;
+				lastBrokerKick = now;
 			}
 
 			if (mqttUp) {
@@ -281,11 +326,26 @@ namespace Mqtt {
 			lastMqttAttempt = now;
 
 			Serial.print("connecting to MQTT broker...");
-			if (!client.connect(MQTT_CLIENT_ID, TOPIC_ONLINE, 1, true, "0")) {
+			if (!client.connect(mqttClientId, TOPIC_ONLINE, 1, true, "0")) {
 				Serial.println("failed, rc=" + String(client.state()));
+				// brokerDownSince is deliberately not reset by kicks, so the
+				// restart fires on total time without the broker.
+				unsigned long downFor = millis() - brokerDownSince;
+				if (downFor >= BROKER_RESTART_MS && restartAllowed) {
+					Serial.println("broker unreachable for " + String(downFor) + "ms, restarting");
+					restartChip(RESTART_BROKER, downFor);
+				}
+				if (millis() - lastBrokerKick >= BROKER_WIFI_KICK_MS) {
+					lastBrokerKick = millis();
+					brokerKicks++;
+					Serial.println("broker unreachable for " + String(downFor) +
+						"ms with wifi up, forcing wifi reconnect");
+					kickWifi();
+				}
 				return false;
 			}
-			Serial.println("connected");
+			Serial.println("connected as " + String(mqttClientId));
+			brokerDown = false;
 			mqttUp = true;
 			mqttConnects++;
 			// Disable Nagle so small publishes go out immediately rather than
@@ -370,6 +430,10 @@ namespace Mqtt {
 		// beacons, which adds latency and drops packets with some routers.
 		WiFi.setSleep(false);
 		WiFi.setHostname("milkelangelo-outer");
+		uint8_t mac[6];
+		WiFi.macAddress(mac);
+		snprintf(mqttClientId, sizeof(mqttClientId), "%s-%02x%02x%02x",
+			MQTT_CLIENT_ID_PREFIX, mac[3], mac[4], mac[5]);
 		WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 		Serial.print("connecting to " + String(WIFI_SSID));
 		unsigned long start = millis();

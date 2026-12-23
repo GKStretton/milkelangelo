@@ -17,7 +17,7 @@ namespace Mqtt {
 	void SetOnConnectHandler(bool (*f)());
 
 	// Whether the network task may ESP.restart() the chip after a prolonged
-	// wifi outage. Only allow this when a restart can't hurt (e.g. asleep),
+	// wifi outage, or after failing to reach the broker for a long time. Only allow this when a restart can't hurt (e.g. asleep),
 	// since the chip comes back up with steppers de-energised.
 	void SetRestartAllowed(bool allowed);
 
