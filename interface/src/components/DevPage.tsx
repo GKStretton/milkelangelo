@@ -35,6 +35,7 @@ export default function DevPage() {
 				direction="column"
 				xs={3}
 				justifyContent="flex-start"
+				sx={{ marginLeft: "auto" }}
 			>
 				<Grid item xs={12} sm={6} justifyContent="center" alignItems="center">
 					<TopCamPlayer url={webrtc_url} />

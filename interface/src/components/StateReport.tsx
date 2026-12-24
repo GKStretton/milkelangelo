@@ -60,27 +60,20 @@ export default function StateReport() {
       Connection: {String(connected)}
       <br />
       <Tabs value={tabValue} onChange={handleChange} variant="scrollable" scrollButtons="auto">
-        <Tab label="S.R" />
+        <Tab label="State Report" />
         <Tab label="Session" />
         <Tab label="Stream" />
-        <Tab label="F.W Logs" />
-        <Tab label="B.E Logs" />
       </Tabs>
-      {tabValue <= 2 && (
-        <>
-          <Button
-            variant="contained"
-            sx={{ width: "100px", margin: "5px" }}
-            onClick={() => {
-              c?.publish(selectedTopic, "");
-            }}
-          >
-            Request
-          </Button>
-          <textarea id={id} readOnly value={selectedMessage}></textarea>
-        </>
-      )}
-      {tabValue >= 3 && <>not implemented</>}
+      <Button
+        variant="contained"
+        sx={{ width: "100px", margin: "5px" }}
+        onClick={() => {
+          c?.publish(selectedTopic, "");
+        }}
+      >
+        Request
+      </Button>
+      <textarea id={id} readOnly value={selectedMessage}></textarea>
     </>
   );
 }
