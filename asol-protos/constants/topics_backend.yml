@@ -55,6 +55,15 @@ constants:
   TOPIC_ACTOR_STATUS_GET: "asol/actor/status-get"
   TOPIC_ACTOR_STATUS_RESP: "asol/actor/status-resp"
 
+  # remote control access requests, see goo/publicapi
+  # json list of requests, published by goo whenever it changes
+  TOPIC_REMOTE_REQUESTS_GET: "asol/remote/requests-get"
+  TOPIC_REMOTE_REQUESTS_RESP: "asol/remote/requests-resp"
+  # request id payload. approve gives control; deny turns down a request or
+  # takes control back
+  TOPIC_REMOTE_APPROVE: "asol/remote/approve"
+  TOPIC_REMOTE_DENY: "asol/remote/deny"
+
   TOPIC_RUN_START_SEQUENCE: "asol/start-sequence"
   TOPIC_RUN_END_SEQUENCE: "asol/end-sequence"
 

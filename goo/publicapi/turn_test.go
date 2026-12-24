@@ -35,19 +35,24 @@ func fakeCloudflare(t *testing.T, status int) (*httptest.Server, *atomic.Int32) 
 	return srv, &calls
 }
 
-func apiWithTurn(t *testing.T, cloudflare *httptest.Server) http.Handler {
+// apiWithTurn returns the root handler and an approved session's token
+func apiWithTurn(t *testing.T, cloudflare *httptest.Server) (http.Handler, string) {
 	a := New()
 	h, err := a.rootHandler(Options{CloudflareTurnKeyID: "key-id", CloudflareTurnAPIToken: "api-token"})
 	require.NoError(t, err)
 	a.turn.apiBase = cloudflare.URL
-	return h
+	return h, approvedToken(t, a)
 }
 
 func TestIceServers(t *testing.T) {
 	cloudflare, calls := fakeCloudflare(t, http.StatusCreated)
-	h := apiWithTurn(t, cloudflare)
+	h, token := apiWithTurn(t, cloudflare)
 
-	w := do(h, http.MethodGet, "/api/ice-servers", "", nil)
+	// only for the approved session
+	assert.Equal(t, http.StatusForbidden, do(h, http.MethodGet, "/api/ice-servers", "", nil).Code)
+	assert.Equal(t, int32(0), calls.Load())
+
+	w := do(h, http.MethodGet, "/api/ice-servers", token, nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var resp struct{ IceServers []iceServer }
@@ -63,7 +68,7 @@ func TestIceServers(t *testing.T) {
 	}, resp.IceServers[0].URLs)
 
 	// cached for later viewers
-	require.Equal(t, http.StatusOK, do(h, http.MethodGet, "/api/ice-servers", "", nil).Code)
+	require.Equal(t, http.StatusOK, do(h, http.MethodGet, "/api/ice-servers", token, nil).Code)
 	assert.Equal(t, int32(1), calls.Load())
 }
 
@@ -86,16 +91,17 @@ func TestIceServersRefreshedBeforeExpiry(t *testing.T) {
 
 func TestIceServersCloudflareError(t *testing.T) {
 	cloudflare, _ := fakeCloudflare(t, http.StatusUnauthorized)
-	h := apiWithTurn(t, cloudflare)
+	h, token := apiWithTurn(t, cloudflare)
 
-	w := do(h, http.MethodGet, "/api/ice-servers", "", nil)
+	w := do(h, http.MethodGet, "/api/ice-servers", token, nil)
 	assert.Equal(t, http.StatusBadGateway, w.Code)
 	// the api token isn't leaked in the error
 	assert.NotContains(t, w.Body.String(), "api-token")
 }
 
 func TestIceServersNotConfigured(t *testing.T) {
-	h, err := New().rootHandler(Options{})
+	a := New()
+	h, err := a.rootHandler(Options{})
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusNotFound, do(h, http.MethodGet, "/api/ice-servers", "", nil).Code)
+	assert.Equal(t, http.StatusNotFound, do(h, http.MethodGet, "/api/ice-servers", approvedToken(t, a), nil).Code)
 }

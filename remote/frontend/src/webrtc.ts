@@ -1,8 +1,13 @@
+import { TOKEN_HEADER } from "./api";
+
 // Relay (TURN) servers from goo, for viewers who can't reach MediaMTX
 // directly. null when goo has none, so MediaMTX's own list is used.
-async function relayIceServers(): Promise<RTCIceServer[] | null> {
+async function relayIceServers(token: string): Promise<RTCIceServer[] | null> {
 	try {
-		const res = await fetch("/api/ice-servers", { cache: "no-store" });
+		const res = await fetch("/api/ice-servers", {
+			cache: "no-store",
+			headers: { [TOKEN_HEADER]: token },
+		});
 		if (!res.ok) return null;
 		const data = await res.json();
 		return Array.isArray(data?.iceServers) ? data.iceServers : null;
@@ -33,8 +38,12 @@ export class WebRTCReceiver {
 	private connected = false;
 	private hasPlayed = false;
 
+	// protocols are how the token reaches goo, since a browser can't add
+	// headers to a websocket. Empty when talking to MediaMTX directly.
 	constructor(
 		private url: string,
+		private token: string,
+		private protocols: string[],
 		private video: HTMLVideoElement,
 		private report: (e: ReceiverEvent) => void,
 	) {
@@ -57,10 +66,10 @@ export class WebRTCReceiver {
 		);
 
 		// fetched per connection, since the credentials expire
-		const relay = await relayIceServers();
+		const relay = await relayIceServers(this.token);
 		if (this.stopped) return;
 
-		const ws = new WebSocket(this.url);
+		const ws = new WebSocket(this.url, this.protocols);
 		this.ws = ws;
 		ws.onclose = (e) => {
 			const reason = e.reason ? `: ${e.reason}` : "";

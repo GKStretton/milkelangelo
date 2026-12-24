@@ -1,16 +1,19 @@
 openapi: 3.0.1
 info:
   title: Milkelangelo Public API
-  version: 3.0.0
+  version: 4.0.0
   description: |
-    Served by goo (goo/publicapi) for remote control of the machine.
+    Served by goo (goo/publicapi) for remote control of the machine. It's
+    meant to be reachable from the internet.
 
-    The API does no authentication. Whoever can reach it can use it, so put it
-    behind something that controls access before exposing it.
+    Visitors ask for control with POST /request, which returns a session
+    token. Send it as X-Session-Token with every call, and to PUT /session at
+    least every 10 seconds to keep the session. The operator approves or
+    denies requests from the interface, over MQTT (asol/remote/*), which the
+    internet can't reach. One session is approved at a time.
 
-    One client controls the machine at a time. PUT /claim returns a token,
-    which must be sent as X-Claim-Token with every command, and with /claim
-    again at least every 8 seconds to keep control.
+    Until approved, a session can only use /session and /release. Everything
+    else, including video signalling at /video/<stream>/ws, answers 403.
 
     Commands are then checked by goo/control, which rejects them with 409 and
     a reason (control disabled, machine busy, wrong pipette state, etc).
@@ -21,12 +24,15 @@ servers:
   - url: http://localhost:8789/api
     description: Local
 
+security:
+  - sessionToken: []
+
 components:
   securitySchemes:
-    claimToken:
+    sessionToken:
       type: apiKey
       in: header
-      name: X-Claim-Token
+      name: X-Session-Token
   schemas:
     Error:
       type: object
@@ -39,15 +45,13 @@ components:
         GooState:
           type: object
           description: Machine state, see GooState in goo/types/public.go
-        Claimed:
-          type: boolean
-          description: True while some client holds control
-        ClaimedBy:
-          type: string
-          description: |
-            Email of whoever holds control, from the
-            Cf-Access-Authenticated-User-Email header Cloudflare Access adds
-            to their /claim request. Empty if unclaimed or unknown.
+    SessionStatus:
+      type: string
+      enum: [pending, approved, denied, revoked]
+      description: |
+        pending: waiting for the operator. approved: in control. denied:
+        turned down. revoked: control was taken back. denied and revoked are
+        reported once, after which the token is unknown (403).
     Position:
       type: object
       required: [x, y]
@@ -74,6 +78,8 @@ paths:
       summary: Current state
       operationId: getState
       responses:
+        403:
+          $ref: "#/components/responses/Error"
         200:
           description: Current state
           content:
@@ -86,7 +92,8 @@ paths:
       summary: State as server-sent events
       description: |
         Sends a `state` event with a State body on connect, then on every
-        change. A keep-alive comment is sent every 15 seconds.
+        change. A keep-alive comment is sent every 15 seconds. The stream
+        ends when the session loses control.
       operationId: streamEvents
       responses:
         200:
@@ -100,8 +107,8 @@ paths:
     get:
       summary: ICE servers for video, including TURN relay credentials
       description: |
-        Short-lived Cloudflare TURN credentials, shared between viewers and
-        renewed before they expire. Pass the list to RTCPeerConnection.
+        Short-lived Cloudflare TURN credentials, cached and renewed before
+        they expire. Pass the list to RTCPeerConnection.
         404 when goo has no TURN key configured.
       operationId: getIceServers
       responses:
@@ -121,19 +128,30 @@ paths:
         502:
           $ref: "#/components/responses/Error"
 
-  /claim:
-    put:
-      summary: Claim or renew control
+  /request:
+    post:
+      summary: Ask for control
       description: |
-        Without a token, claims control if nobody holds it. With the current
-        token, renews the claim. Claims expire after 8 seconds without renewal.
-      operationId: claim
-      security:
-        - {}
-        - claimToken: []
+        Opens a pending session. Limited to 5 per minute per client IP, and
+        refused while 20 requests are waiting.
+      operationId: request
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 64
+                  description: |
+                    Shown to the operator, unverified. Optional. Non-printable
+                    characters are dropped and it's cut to 64 characters.
       responses:
-        200:
-          description: Control claimed or renewed
+        201:
+          description: Request sent
           content:
             application/json:
               schema:
@@ -141,18 +159,41 @@ paths:
                 properties:
                   token:
                     type: string
+                    description: Secret, for this session only
+                  status:
+                    $ref: "#/components/schemas/SessionStatus"
+        400:
+          $ref: "#/components/responses/Error"
+        429:
+          $ref: "#/components/responses/Error"
+        503:
+          $ref: "#/components/responses/Error"
+
+  /session:
+    put:
+      summary: Renew the session and get its status
+      description: Sessions lapse after 10 seconds without renewal.
+      operationId: session
+      responses:
+        200:
+          description: The session's status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: "#/components/schemas/SessionStatus"
         403:
           $ref: "#/components/responses/Error"
 
-  /unclaim:
+  /release:
     put:
-      summary: Release control
-      operationId: unclaim
-      security:
-        - claimToken: []
+      summary: Cancel a request, or give up control
+      operationId: release
       responses:
         202:
-          description: Control released
+          description: Session ended
         403:
           $ref: "#/components/responses/Error"
 
@@ -162,8 +203,6 @@ paths:
     post:
       summary: Collect dye from a vial
       operationId: collection
-      security:
-        - claimToken: []
       requestBody:
         required: true
         content:
@@ -189,8 +228,6 @@ paths:
     post:
       summary: Move to a position and dispense a drop
       operationId: dispense
-      security:
-        - claimToken: []
       requestBody:
         required: true
         content:
@@ -211,8 +248,6 @@ paths:
     put:
       summary: Move to a position without dispensing
       operationId: goTo
-      security:
-        - claimToken: []
       requestBody:
         required: true
         content:
@@ -236,8 +271,6 @@ paths:
         Unlike the pipette commands, this is accepted while another command
         is in progress. The latest requested speed is BowlSpeed in the state.
       operationId: setBowlSpeed
-      security:
-        - claimToken: []
       requestBody:
         required: true
         content:

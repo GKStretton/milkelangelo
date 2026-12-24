@@ -1,4 +1,8 @@
-const CLAIM_HEADER = "X-Claim-Token";
+// The session token is sent with every call. goo gives it out on /request
+// and it only works for anything beyond /session once the operator approves.
+export const TOKEN_HEADER = "X-Session-Token";
+
+export type SessionStatus = "pending" | "approved" | "denied" | "revoked";
 
 export interface ApiResult<T = unknown> {
 	ok: boolean;
@@ -14,7 +18,7 @@ async function request<T>(
 	body?: unknown,
 ): Promise<ApiResult<T>> {
 	const headers: Record<string, string> = {};
-	if (token) headers[CLAIM_HEADER] = token;
+	if (token) headers[TOKEN_HEADER] = token;
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 
 	let res: Response;
@@ -23,6 +27,7 @@ async function request<T>(
 			method,
 			headers,
 			body: body === undefined ? undefined : JSON.stringify(body),
+			cache: "no-store",
 		});
 	} catch {
 		return { ok: false, status: 0, message: "Can't reach the robot" };
@@ -43,24 +48,13 @@ async function request<T>(
 }
 
 export const api = {
-	claim: (token: string | null) =>
-		request<{ token: string }>("PUT", "/claim", token),
-	unclaim: (token: string) => request("PUT", "/unclaim", token),
-	collect: (token: string, id: number) =>
-		request("POST", "/collection", token, { id }),
+	request: (name: string) =>
+		request<{ token: string; status: SessionStatus }>("POST", "/request", null, { name }),
+	session: (token: string) => request<{ status: SessionStatus }>("PUT", "/session", token),
+	release: (token: string) => request("PUT", "/release", token),
+	collect: (token: string, id: number) => request("POST", "/collection", token, { id }),
 	dispense: (token: string, x: number, y: number) =>
 		request("POST", "/dispense", token, { x, y }),
-	goTo: (token: string, x: number, y: number) =>
-		request("PUT", "/goto", token, { x, y }),
-	setBowlSpeed: (token: string, speed: number) =>
-		request("PUT", "/bowl", token, { speed }),
+	goTo: (token: string, x: number, y: number) => request("PUT", "/goto", token, { x, y }),
+	setBowlSpeed: (token: string, speed: number) => request("PUT", "/bowl", token, { speed }),
 };
-
-// Release control when the page closes. fetch with keepalive survives unload.
-export function unclaimOnExit(token: string) {
-	fetch("/api/unclaim", {
-		method: "PUT",
-		headers: { [CLAIM_HEADER]: token },
-		keepalive: true,
-	}).catch(() => {});
-}

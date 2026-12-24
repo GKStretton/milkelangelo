@@ -1,9 +1,9 @@
 // Package publicapi is the HTTP API remote clients use to control the machine.
 //
-// It does no authentication: who may reach it is decided by whatever is in
-// front of it (e.g. a reverse proxy or tunnel with its own login). It decides
-// who has control right now (a claim lease) and serves state to clients. What
-// the machine may do is decided by the control package.
+// It's meant to be reachable from the internet. Visitors ask for control and
+// the operator approves them from the interface; until then they get nothing
+// but their request's status (see access.go). What the machine may do is
+// decided by the control package.
 package publicapi
 
 import (
@@ -18,15 +18,18 @@ import (
 
 var l = log.New(os.Stdout, "[publicapi] ", log.Flags())
 
-// Api holds the state served to clients, and who currently has control.
+// Api holds the state served to clients, and who may use it.
 type Api struct {
 	lock     sync.Mutex
 	gooState types.GooState
 
-	claimToken string
-	// claimant is who holds the claim, empty if unknown
-	claimant    string
-	expiryTimer *time.Timer
+	// by token
+	sessions map[string]*session
+	// recent request times by client IP, for rate limiting
+	requestTimes map[string][]time.Time
+	// signalled when the list of requests changes
+	requestsChanged chan struct{}
+	now             func() time.Time
 
 	subs map[chan struct{}]struct{}
 
@@ -34,19 +37,18 @@ type Api struct {
 	turn *cloudflareTurn
 }
 
-// state is sent to clients by /state and /events
+// state is sent to the approved client by /state and /events
 type state struct {
 	GooState *types.GooState
-	// Claimed is true while a client holds control
-	Claimed bool
-	// ClaimedBy is who holds control, from Cloudflare Access. Empty if
-	// unclaimed or unknown, e.g. when reached from the LAN.
-	ClaimedBy string
 }
 
 func New() *Api {
 	return &Api{
-		subs: map[chan struct{}]struct{}{},
+		sessions:        map[string]*session{},
+		requestTimes:    map[string][]time.Time{},
+		requestsChanged: make(chan struct{}, 1),
+		now:             time.Now,
+		subs:            map[chan struct{}]struct{}{},
 	}
 }
 
@@ -64,9 +66,7 @@ func (a *Api) marshalState() ([]byte, error) {
 	defer a.lock.Unlock()
 
 	return json.Marshal(state{
-		GooState:  &a.gooState,
-		Claimed:   a.claimToken != "",
-		ClaimedBy: a.claimant,
+		GooState: &a.gooState,
 	})
 }
 

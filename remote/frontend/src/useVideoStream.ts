@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { type ReceiverEvent, WebRTCReceiver } from "./webrtc";
 
 // Signalling goes through goo on this page's origin (/video), so it works
-// wherever the page does. VITE_WEBRTC_URL points straight at MediaMTX instead.
+// wherever the page does. VITE_WEBRTC_URL points straight at MediaMTX instead,
+// for development: it knows nothing of sessions.
+const DIRECT_URL: string | undefined = import.meta.env.VITE_WEBRTC_URL;
 const VIDEO_BASE =
-	import.meta.env.VITE_WEBRTC_URL ??
+	DIRECT_URL ??
 	`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/video`;
+
+// goo reads the token from the websocket protocols, see goo/publicapi/video.go
+const protocolsFor = (token: string) => (DIRECT_URL ? [] : ["milkelangelo", `token.${token}`]);
 
 export type VideoStatus =
 	| { phase: "loading"; step: string }
@@ -14,7 +19,7 @@ export type VideoStatus =
 	| { phase: "error"; message: string; step?: string };
 
 // Plays a MediaMTX stream into the returned video ref, with its status.
-export function useVideoStream(stream: string) {
+export function useVideoStream(stream: string, token: string) {
 	const ref = useRef<HTMLVideoElement>(null);
 	const [status, setStatus] = useState<VideoStatus>({
 		phase: "loading",
@@ -33,7 +38,13 @@ export function useVideoStream(stream: string) {
 				if (prev.phase === "error") return { ...prev, step: e.step };
 				return { phase: "loading", step: e.step };
 			});
-		const receiver = new WebRTCReceiver(`${VIDEO_BASE}/${stream}/ws`, video, onEvent);
+		const receiver = new WebRTCReceiver(
+			`${VIDEO_BASE}/${stream}/ws`,
+			token,
+			protocolsFor(token),
+			video,
+			onEvent,
+		);
 
 		// loadeddata fires once the first frame is decoded
 		const onFrame = () => {
@@ -45,7 +56,7 @@ export function useVideoStream(stream: string) {
 			receiver.stop();
 			video.removeEventListener("loadeddata", onFrame);
 		};
-	}, [stream]);
+	}, [stream, token]);
 
 	return { ref, status };
 }

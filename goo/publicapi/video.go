@@ -1,6 +1,7 @@
 package publicapi
 
 import (
+	"context"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -24,6 +25,16 @@ func videoProxy(mediamtx *url.URL) http.Handler {
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(mediamtx)
 			pr.Out.Host = mediamtx.Host
+			// it carries the session token, which is for goo only
+			pr.Out.Header.Del(wsProtocolHeader)
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			// the browser drops the websocket unless one of the protocols it
+			// offered is accepted
+			if resp.StatusCode == http.StatusSwitchingProtocols {
+				resp.Header.Set(wsProtocolHeader, wsProtocol)
+			}
+			return nil
 		},
 	}
 
@@ -38,4 +49,47 @@ func videoProxy(mediamtx *url.URL) http.Handler {
 		r.URL.RawPath = ""
 		proxy.ServeHTTP(w, r)
 	})
+}
+
+const (
+	wsProtocolHeader = "Sec-Websocket-Protocol"
+	// The page offers two websocket protocols, since a browser can't add
+	// headers to a websocket: wsProtocol, and wsTokenPrefix + its token.
+	wsProtocol    = "milkelangelo"
+	wsTokenPrefix = "token."
+)
+
+// videoAccess lets only the approved session open video signalling, and
+// closes it when the session loses control. The token comes in the websocket
+// protocol header.
+//
+// Closing the websocket makes MediaMTX end the WebRTC session, so the video
+// stops too.
+func (a *Api) videoAccess(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, err := a.controller(wsToken(r))
+		if err != nil {
+			writeError(w, http.StatusForbidden, err)
+			return
+		}
+
+		// the proxy closes the upgraded connection when this is cancelled
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		stop := context.AfterFunc(s.ctx, cancel)
+		defer stop()
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func wsToken(r *http.Request) string {
+	for _, v := range r.Header.Values(wsProtocolHeader) {
+		for _, p := range strings.Split(v, ",") {
+			if t, ok := strings.CutPrefix(strings.TrimSpace(p), wsTokenPrefix); ok {
+				return t
+			}
+		}
+	}
+	return ""
 }

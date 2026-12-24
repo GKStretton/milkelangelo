@@ -8,14 +8,15 @@ import VideoStatus from "./VideoStatus";
 const MAX_RADIUS = 0.95;
 
 interface BowlProps {
+	token: string;
 	x: number;
 	y: number;
 	canAim: boolean;
 	onAim: (x: number, y: number) => void;
 }
 
-export default function Bowl({ x, y, canAim, onAim }: BowlProps) {
-	const { ref: videoRef, status } = useVideoStream("top-cam-crop");
+export default function Bowl({ token, x, y, canAim, onAim }: BowlProps) {
+	const { ref: videoRef, status } = useVideoStream("top-cam-crop", token);
 
 	const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
 		if (!canAim) return;

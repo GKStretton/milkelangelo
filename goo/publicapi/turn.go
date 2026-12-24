@@ -132,7 +132,7 @@ func withoutPort53(urls []string) []string {
 
 // getIceServers serves {"iceServers": [...]} for the page to use for video,
 // or 404 if no relay is configured.
-func (a *Api) getIceServers(w http.ResponseWriter, r *http.Request) {
+func (a *Api) getIceServers(w http.ResponseWriter, r *http.Request, _ *session) {
 	servers, err := a.turn.iceServers(r.Context())
 	if errors.Is(err, errNoTurn) {
 		writeError(w, http.StatusNotFound, err)

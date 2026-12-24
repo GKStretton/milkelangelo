@@ -11,11 +11,8 @@ import (
 
 const (
 	maxBodyBytes = 1 << 10
-	claimHeader  = "X-Claim-Token"
-	// accessEmailHeader is added by Cloudflare Access to requests from users
-	// it has logged in. It isn't verified: anyone who can reach goo directly
-	// could set it, which is fine while that's only the LAN and tailscale.
-	accessEmailHeader = "Cf-Access-Authenticated-User-Email"
+	// carries the session token on api requests
+	tokenHeader = "X-Session-Token"
 )
 
 type Options struct {
@@ -52,6 +49,13 @@ func (a *Api) Start(o Options) error {
 		IdleTimeout:  60 * time.Second,
 	}
 
+	a.startMqtt()
+	go func() {
+		for range time.Tick(time.Second) {
+			a.sweep()
+		}
+	}()
+
 	go func() {
 		l.Printf("listening on %s\n", o.Addr)
 		err := server.ListenAndServe()
@@ -75,25 +79,31 @@ func (a *Api) rootHandler(o Options) (http.Handler, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid mediamtx url: %w", err)
 		}
-		mux.Handle("/video/", videoProxy(u))
+		mux.Handle("/video/", a.videoAccess(videoProxy(u)))
 	}
 	return mux, nil
 }
 
 func (a *Api) handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/state", method(http.MethodGet, a.getState))
-	mux.Handle("/events", method(http.MethodGet, a.streamEvents))
-	mux.Handle("/claim", method(http.MethodPut, a.handleClaim))
-	mux.Handle("/unclaim", method(http.MethodPut, a.handleUnclaim))
-	// not /collect, which ad and privacy blockers block as an analytics endpoint
-	mux.Handle("/collection", method(http.MethodPost, a.handleCollect))
-	mux.Handle("/dispense", method(http.MethodPost, a.handleDispense))
-	mux.Handle("/goto", method(http.MethodPut, a.handleGoTo))
-	mux.Handle("/bowl", method(http.MethodPut, a.handleBowl))
-	mux.Handle("/ice-servers", method(http.MethodGet, a.getIceServers))
+	// open to anyone: asking for control, and following the request
+	mux.Handle("/request", method(http.MethodPost, a.handleRequest))
+	mux.Handle("/session", method(http.MethodPut, a.handleSession))
+	mux.Handle("/release", method(http.MethodPut, a.handleRelease))
 
-	return recoverer(cors(limitBody(mux)))
+	// only for the approved session
+	mux.Handle("/state", method(http.MethodGet, a.approved(a.getState)))
+	mux.Handle("/events", method(http.MethodGet, a.approved(a.streamEvents)))
+	mux.Handle("/ice-servers", method(http.MethodGet, a.approved(a.getIceServers)))
+	// not /collect, which ad and privacy blockers block as an analytics endpoint
+	mux.Handle("/collection", method(http.MethodPost, a.approved(a.handleCollect)))
+	mux.Handle("/dispense", method(http.MethodPost, a.approved(a.handleDispense)))
+	mux.Handle("/goto", method(http.MethodPut, a.approved(a.handleGoTo)))
+	mux.Handle("/bowl", method(http.MethodPut, a.approved(a.handleBowl)))
+
+	// No CORS headers: only the page goo serves, on the same origin, may call
+	// the api from a browser.
+	return recoverer(noStore(limitBody(mux)))
 }
 
 func method(m string, h http.HandlerFunc) http.Handler {
@@ -119,19 +129,10 @@ func recoverer(next http.Handler) http.Handler {
 	})
 }
 
-// cors allows any origin, so a page on another origin can call the api.
-// Control is gated by the claim token, not cookies.
-func cors(next http.Handler) http.Handler {
+// noStore keeps responses, which can be specific to a session, out of caches
+func noStore(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Access-Control-Allow-Origin", "*")
-		h.Set("Access-Control-Allow-Headers", "Content-Type, "+claimHeader)
-		h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
 }

@@ -9,8 +9,8 @@ import (
 const keepAliveInterval = 15 * time.Second
 
 // streamEvents sends state as server-sent events: once on connect, then
-// whenever it changes.
-func (a *Api) streamEvents(w http.ResponseWriter, r *http.Request) {
+// whenever it changes. It ends when the session loses control.
+func (a *Api) streamEvents(w http.ResponseWriter, r *http.Request, s *session) {
 	rc := http.NewResponseController(w)
 	// long-lived response, so lift the server's write timeout
 	if err := rc.SetWriteDeadline(time.Time{}); err != nil {
@@ -45,6 +45,8 @@ func (a *Api) streamEvents(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.ctx.Done():
 			return
 		case <-c:
 			if err := send(); err != nil {

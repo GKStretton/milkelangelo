@@ -12,6 +12,7 @@ import {
 	Typography,
 } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
+import RemoteRequests from "./RemoteRequests";
 import {
 	FluidType,
 	Node,
@@ -206,6 +207,7 @@ export default function ControlGroup() {
 					Remote Control Disabled
 				</Typography>
 			)}
+			<RemoteRequests />
 
 			<Tabs value={tabValue} onChange={handleChange}>
 				<Tab label="Core" />
