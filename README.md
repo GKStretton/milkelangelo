@@ -63,7 +63,6 @@ For remote control, goo serves a control page at `http://milkelangelo:8789`
 There's a key-value store in e.g. `/mnt/md0/light-stores/kv/` with most configuration.
 
 - ENABLE_CONTENT_SCHEDULER_LOOP: controls whether the content scheduler loop will run to automatically upload at regular intervals
-- ENABLE_SCHEDULER: controls whether the scheduler will run, which automatically runs sessions each week
 
 Snapshot of kv/ 08/02/2024:
 

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gkstretton/dark/services/goo/app"
 	"github.com/gkstretton/dark/services/goo/config"
 	"github.com/gkstretton/dark/services/goo/contentscheduler"
 	"github.com/gkstretton/dark/services/goo/control"
@@ -59,7 +58,7 @@ func main() {
 	server.Start()
 
 	sm := session.NewSessionManager(false)
-	twitchApi := twitchapi.Start()
+	twitchapi.Start()
 
 	api := publicapi.New()
 
@@ -69,8 +68,6 @@ func main() {
 	obs.Start(config.OBSHost(), sm)
 	vialprofiles.Start(sm, api)
 	contentscheduler.Start(sm)
-
-	app.Start(sm, twitchApi)
 
 	if config.EnablePublicApi() {
 		err := api.Start(publicapi.Options{

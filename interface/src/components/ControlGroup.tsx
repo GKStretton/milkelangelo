@@ -14,26 +14,17 @@ import {
 import { useContext, useEffect, useState } from "react";
 import RemoteRequests from "./RemoteRequests";
 import {
-	FluidType,
 	Node,
 	SessionStatus,
-	SolenoidValve,
 	StateReport,
 	Status,
 	StreamStatus,
 } from "../machinepb/machine";
 import {
-	KV_SCHEDULED_SESSION_FLAG_DISABLE_ACTOR,
-	KV_SCHEDULED_SESSION_FLAG_SKIP,
 	TOPIC_ACTOR_START,
 	TOPIC_ACTOR_STATUS_GET,
 	TOPIC_ACTOR_STATUS_RESP,
 	TOPIC_ACTOR_STOP,
-	TOPIC_RUN_END_SEQUENCE,
-	TOPIC_RUN_FULL_SESSION,
-	TOPIC_RUN_MANUAL_SESSION,
-	TOPIC_RUN_START_SEQUENCE,
-	TOPIC_RUN_TEST_SESSION,
 	TOPIC_SESSION_BEGIN,
 	TOPIC_SESSION_END,
 	TOPIC_SESSION_PAUSE,
@@ -46,7 +37,6 @@ import {
 	TOPIC_COLLECT,
 	TOPIC_DEBUG_DATA,
 	TOPIC_DISPENSE,
-	TOPIC_FLUID,
 	TOPIC_GOTO_NODE,
 	TOPIC_GOTO_RING_IDLE_POS,
 	TOPIC_MAINTENANCE,
@@ -56,13 +46,11 @@ import {
 	TOPIC_SET_COVER_CLOSE,
 	TOPIC_SET_COVER_OPEN,
 	TOPIC_SET_IK_Z,
-	TOPIC_SET_VALVE,
 	TOPIC_SHUTDOWN,
 	TOPIC_SLEEP,
 	TOPIC_TOGGLE_MANUAL,
 	TOPIC_WAKE,
 } from "../topics_firmware/topics_firmware";
-import KVBool from "../util/KVBool";
 import {
 	useBoolTopic,
 	useSessionStatus,
@@ -88,10 +76,8 @@ export default function ControlGroup() {
 	const streamStatus: StreamStatus | null = useStreamStatus();
 	const [systemVialProfiles] = useSystemVialProfiles();
 
-	const [testMins, setTestMins] = useState(5.0);
 	const [dispenseVolume, setDispenseVolume] = useState(10.0);
 	const [collectionVolume, setCollectionVolume] = useState(30.0);
-	const [bulkFluidRequestVolume, setBulkFluidRequestVolume] = useState(200.0);
 	const [zLevel, setZLevel] = useState(parseInt(IK_Z_LEVEL_MM));
 	const [bowlSpeed, setBowlSpeed] = useState(0);
 	const [bowlAcceleration, setBowlAcceleration] = useState(150); // Steps per second acceleration
@@ -103,9 +89,6 @@ export default function ControlGroup() {
 	// Create an array of marks with a 5µl interval
 	const marks = Array.from({ length: 21 }, (_, i) => {
 		return { value: i * 10, label: `${i * 10}µl` };
-	});
-	const marks_ml = Array.from({ length: 21 }, (_, i) => {
-		return { value: i * 50, label: `${i * 50}ml` };
 	});
 	const zMarks = Array.from({ length: 21 }, (_, i) => {
 		return { value: i * 5, label: `${i * 5}mm` };
@@ -131,40 +114,6 @@ export default function ControlGroup() {
 		!!stateReport && stateReport?.collectionRequest?.completed === false;
 	const collectingVial =
 		collecting && stateReport?.collectionRequest?.vialNumber;
-
-	const bulkRequests = [
-		{
-			id: 1,
-			name: "Milk",
-			fluid_type: FluidType.FLUID_MILK,
-			open_drain: false,
-		},
-		{
-			id: 4,
-			name: "Drain",
-			fluid_type: FluidType.FLUID_DRAIN,
-			open_drain: false,
-		},
-		{
-			id: 3,
-			name: "Rinse",
-			fluid_type: FluidType.FLUID_WATER,
-			open_drain: true,
-		},
-		{
-			id: 2,
-			name: "Water",
-			fluid_type: FluidType.FLUID_WATER,
-			open_drain: false,
-		},
-	];
-
-	const valves = [
-		{ id: SolenoidValve.VALVE_DRAIN, name: "DRAIN" },
-		{ id: SolenoidValve.VALVE_WATER, name: "WATER" },
-		{ id: SolenoidValve.VALVE_MILK, name: "MILK" },
-		{ id: SolenoidValve.VALVE_AIR, name: "AIR" },
-	];
 
 	const keyDownHandler = (event: KeyboardEvent) => {
 		const key = event.key;
@@ -213,35 +162,11 @@ export default function ControlGroup() {
 				<Tab label="Core" />
 				<Tab label="Overrides" />
 				<Tab label="Profiles" />
-				<Tab label="Sessions" />
 				<Tab label="Socials" />
 			</Tabs>
 
 			{tabValue === 0 && (
 				<>
-					<ButtonGroup
-						size="small"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={isAwake}
-							variant="contained"
-							color="success"
-							onClick={() => c?.publish(TOPIC_RUN_FULL_SESSION, "")}
-						>
-							Run Remote Control Session
-						</Button>
-						<Button
-							disabled={isAwake}
-							variant="contained"
-							color="secondary"
-							onClick={() => c?.publish(TOPIC_RUN_MANUAL_SESSION, "")}
-						>
-							Run Manual Session
-						</Button>
-					</ButtonGroup>
-
 					<ButtonGroup
 						size="small"
 						variant="outlined"
@@ -262,198 +187,86 @@ export default function ControlGroup() {
 						</Button>
 					</ButtonGroup>
 
-					<Typography variant="h6">Basic</Typography>
-					<ButtonGroup
-						size="small"
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={!isAwake}
-							onClick={() => c?.publish(TOPIC_RUN_START_SEQUENCE, "")}
-						>
-							Start-Sequence
-						</Button>
-						<Button
-							disabled={!isAwake}
-							onClick={() => c?.publish(TOPIC_RUN_END_SEQUENCE, "")}
-						>
-							End-Sequence
-						</Button>
-					</ButtonGroup>
-					<ButtonGroup
-						size="small"
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={!streamStatus || streamStatus.live}
-							onClick={() => c?.publish(TOPIC_STREAM_START, "")}
-						>
-							Start Stream
-						</Button>
-					</ButtonGroup>
-					<ButtonGroup
-						size="small"
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={
-								!sessionStatus ||
-								!sessionStatus.complete ||
-								sessionStatus.paused
-							}
-							color="warning"
-							onClick={() => c?.publish(TOPIC_SESSION_BEGIN, "")}
-						>
-							{" "}
-							Begin dev Session
-						</Button>
-						<Button
-							disabled={
-								!sessionStatus ||
-								!sessionStatus.complete ||
-								sessionStatus.paused
-							}
-							onClick={() => c?.publish(TOPIC_SESSION_BEGIN, "PRODUCTION")}
-						>
-							Begin Prod. Session
-						</Button>
-						<Button
-							disabled={isAwake}
-							onClick={() => c?.publish(TOPIC_WAKE, "")}
-						>
-							Wake
-						</Button>
-						<Button
-							disabled={!isAwake}
-							onClick={() =>
-								c?.publish(TOPIC_FLUID, `${FluidType.FLUID_MILK},200,${false}`)
-							}
-						>
-							Milk
-						</Button>
-					</ButtonGroup>
-					<ButtonGroup
-						size="small"
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={
-								!sessionStatus || sessionStatus.complete || sessionStatus.paused
-							}
-							onClick={() => c?.publish(TOPIC_SESSION_PAUSE, "")}
-						>
-							Pause Session
-						</Button>
-						<Button
-							disabled={!sessionStatus || !sessionStatus.paused}
-							onClick={() => c?.publish(TOPIC_SESSION_RESUME, "")}
-						>
-							Resume Session
-						</Button>
-					</ButtonGroup>
-					<ButtonGroup
-						size="small"
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 1 }}
-					>
-						<Button
-							disabled={!isAwake}
-							onClick={() =>
-								c?.publish(TOPIC_FLUID, `${FluidType.FLUID_DRAIN},200,${false}`)
-							}
-						>
-							Drain
-						</Button>
-						<Button
-							disabled={!isAwake}
-							onClick={() =>
-								c?.publish(TOPIC_FLUID, `${FluidType.FLUID_WATER},300,${false}`)
-							}
-						>
-							Water
-						</Button>
-						<Button
-							disabled={!isAwake}
-							onClick={() =>
-								c?.publish(TOPIC_FLUID, `${FluidType.FLUID_DRAIN},300,${false}`)
-							}
-						>
-							Drain
-						</Button>
-						<Button
-							disabled={!isAwake}
-							onClick={() => c?.publish(TOPIC_SHUTDOWN, "")}
-						>
-							Shutdown
-						</Button>
-						<Button
-							disabled={!isAwake}
-							variant="contained"
-							color="error"
-							onClick={() => c?.publish(TOPIC_SLEEP, "")}
-						>
-							Kill
-						</Button>
-						<Button
-							disabled={!sessionStatus || sessionStatus.complete}
-							onClick={() => c?.publish(TOPIC_SESSION_END, "")}
-						>
-							End Session
-						</Button>
-						<Button
-							disabled={!streamStatus || !streamStatus.live}
-							onClick={() => c?.publish(TOPIC_STREAM_END, "")}
-						>
-							End Stream
-						</Button>
-					</ButtonGroup>
-
-					<Typography variant="h6">Bulk Fluid</Typography>
-					<Slider
-						value={bulkFluidRequestVolume}
-						onChange={(e, value) =>
-							typeof value === "number"
-								? setBulkFluidRequestVolume(value)
-								: null
-						}
-						min={25}
-						max={300} // Adjust the max value according to your requirements
-						step={25}
-						marks={marks_ml}
-						valueLabelDisplay="auto"
-						valueLabelFormat={(value) => `${value}ml`}
-						aria-label="Bulk Fluid Request volume"
-						sx={{ margin: 2, width: "50%" }}
-					/>
-					<ButtonGroup
-						variant="outlined"
-						aria-label="outlined button group"
-						sx={{ margin: 2 }}
-					>
-						{bulkRequests.map((request) => (
+					<Typography variant="h6">Session</Typography>
+					<Box display="flex" flexWrap="wrap" gap={1} sx={{ margin: 1 }}>
+						<ButtonGroup size="small" variant="outlined" aria-label="start stream">
 							<Button
-								key={request.id}
-								disabled={!isAwake}
-								onClick={() =>
-									c?.publish(
-										TOPIC_FLUID,
-										`${request.fluid_type},${bulkFluidRequestVolume},${request.open_drain}`,
-									)
-								}
+								disabled={!streamStatus || streamStatus.live}
+								onClick={() => c?.publish(TOPIC_STREAM_START, "")}
 							>
-								{request.name}
+								Start Stream
 							</Button>
-						))}
-					</ButtonGroup>
+						</ButtonGroup>
+						<ButtonGroup size="small" variant="outlined" aria-label="begin session">
+							<Button
+								disabled={!sessionStatus || !sessionStatus.complete || sessionStatus.paused}
+								color="warning"
+								onClick={() => c?.publish(TOPIC_SESSION_BEGIN, "")}
+							>
+								Begin Dev Session
+							</Button>
+							<Button
+								disabled={!sessionStatus || !sessionStatus.complete || sessionStatus.paused}
+								onClick={() => c?.publish(TOPIC_SESSION_BEGIN, "PRODUCTION")}
+							>
+								Begin Prod Session
+							</Button>
+						</ButtonGroup>
+						<ButtonGroup size="small" variant="outlined" aria-label="robot power">
+							<Button
+								disabled={isAwake}
+								onClick={() => c?.publish(TOPIC_WAKE, "")}
+							>
+								Wake
+							</Button>
+							<Button
+								disabled={!isAwake}
+								onClick={() => c?.publish(TOPIC_SHUTDOWN, "")}
+							>
+								Shutdown
+							</Button>
+							<Button
+								disabled={!isAwake}
+								variant="contained"
+								color="error"
+								onClick={() => c?.publish(TOPIC_SLEEP, "")}
+							>
+								Kill
+							</Button>
+						</ButtonGroup>
+						<ButtonGroup size="small" variant="outlined" aria-label="end session">
+							<Button
+								disabled={!sessionStatus || sessionStatus.complete}
+								onClick={() => c?.publish(TOPIC_SESSION_END, "")}
+							>
+								End Session
+							</Button>
+						</ButtonGroup>
+						<ButtonGroup size="small" variant="outlined" aria-label="end stream">
+							<Button
+								disabled={!streamStatus || !streamStatus.live}
+								onClick={() => c?.publish(TOPIC_STREAM_END, "")}
+							>
+								End Stream
+							</Button>
+						</ButtonGroup>
+					</Box>
+					<Box sx={{ margin: 1 }}>
+						<ButtonGroup size="small" variant="outlined" aria-label="pause session">
+							<Button
+								disabled={!sessionStatus || sessionStatus.complete || sessionStatus.paused}
+								onClick={() => c?.publish(TOPIC_SESSION_PAUSE, "")}
+							>
+								Pause Session
+							</Button>
+							<Button
+								disabled={!sessionStatus || !sessionStatus.paused}
+								onClick={() => c?.publish(TOPIC_SESSION_RESUME, "")}
+							>
+								Resume Session
+							</Button>
+						</ButtonGroup>
+					</Box>
 
 					<CollectDispense />
 
@@ -542,51 +355,6 @@ export default function ControlGroup() {
 
 			{tabValue === 1 && (
 				<>
-					<Typography variant="h6">Open Valves</Typography>
-					<Box
-						display="flex"
-						flexDirection="row"
-						alignItems="center"
-						justifyContent="center"
-						sx={{ margin: 0.5 }}
-					>
-						<ButtonGroup size="small" sx={{ margin: 0.5 }}>
-							{valves.map((valve) => (
-								<Button
-									key={valve.id}
-									disabled={!isAwake}
-									onClick={() =>
-										c?.publish(TOPIC_SET_VALVE, `${valve.id},true`)
-									}
-								>
-									{valve.name} (O)
-								</Button>
-							))}
-						</ButtonGroup>
-					</Box>
-					<Typography variant="h6">Close Valves</Typography>
-					<Box
-						display="flex"
-						flexDirection="row"
-						alignItems="center"
-						justifyContent="center"
-						sx={{ margin: 0.5 }}
-					>
-						<ButtonGroup size="small" sx={{ margin: 0.5 }}>
-							{valves.map((valve) => (
-								<Button
-									key={valve.id}
-									disabled={!isAwake}
-									onClick={() =>
-										c?.publish(TOPIC_SET_VALVE, `${valve.id},false`)
-									}
-								>
-									{valve.name} (C)
-								</Button>
-							))}
-						</ButtonGroup>
-					</Box>
-
 					<Typography variant="h6">Collection</Typography>
 					<Slider
 						value={collectionVolume}
@@ -760,52 +528,12 @@ export default function ControlGroup() {
 					>
 						Rinse
 					</Button>
-
-					<Typography variant="h6">Test session (actor minutes)</Typography>
-					<Slider
-						value={testMins}
-						onChange={(e, value) =>
-							typeof value === "number" ? setTestMins(value) : null
-						}
-						min={0}
-						max={60 * 4} // Adjust the max value according to your requirements
-						step={1}
-						valueLabelDisplay="auto"
-						aria-label="Dispense volume"
-						sx={{ margin: 2, width: "50%" }}
-					/>
-					<Button
-						disabled={isAwake}
-						variant="contained"
-						color="secondary"
-						onClick={() => c?.publish(TOPIC_RUN_TEST_SESSION, `${testMins}`)}
-					>
-						Run Test Session
-					</Button>
 				</>
 			)}
 
 			{tabValue === 2 && <Profiles />}
 
 			{tabValue === 3 && (
-				<>
-					<Typography variant="h4"> one-time auto-session config </Typography>
-					<Typography variant="body1">
-						{" "}
-						Note this is only for the weekly scheduled sessions{" "}
-					</Typography>
-					<KVBool
-						desc={"skip next session?"}
-						kv_name={KV_SCHEDULED_SESSION_FLAG_SKIP}
-					/>
-					<KVBool
-						desc={"skip next actor run?"}
-						kv_name={KV_SCHEDULED_SESSION_FLAG_DISABLE_ACTOR}
-					/>
-				</>
-			)}
-
-			{tabValue === 4 && (
 				<>
 					<Typography>Not implemented: post to social media</Typography>
 

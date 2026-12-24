@@ -27,7 +27,6 @@ func Start(host string, s *session.SessionManager) {
 
 	go sessionListener(s)
 	go connectionListener(host, s)
-	go countdownRunner()
 
 	mqtt.Subscribe(topics_backend.TOPIC_STREAM_START, func(topic string, payload []byte) {
 		go startStream(topic, payload)
