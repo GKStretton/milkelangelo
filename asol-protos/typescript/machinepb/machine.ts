@@ -736,6 +736,8 @@ export interface SessionStatus {
 
 export interface StreamStatus {
   live: boolean;
+  /** whether the backend currently has a websocket connection to OBS */
+  obsConnected: boolean;
 }
 
 export interface DispenseMetadataMap {
@@ -2087,13 +2089,16 @@ export const SessionStatus: MessageFns<SessionStatus> = {
 };
 
 function createBaseStreamStatus(): StreamStatus {
-  return { live: false };
+  return { live: false, obsConnected: false };
 }
 
 export const StreamStatus: MessageFns<StreamStatus> = {
   encode(message: StreamStatus, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.live !== false) {
       writer.uint32(8).bool(message.live);
+    }
+    if (message.obsConnected !== false) {
+      writer.uint32(16).bool(message.obsConnected);
     }
     return writer;
   },
@@ -2119,6 +2124,14 @@ export const StreamStatus: MessageFns<StreamStatus> = {
             message.live = reader.bool();
             continue;
           }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.obsConnected = reader.bool();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -2132,13 +2145,23 @@ export const StreamStatus: MessageFns<StreamStatus> = {
   },
 
   fromJSON(object: any): StreamStatus {
-    return { live: isSet(object.live) ? globalThis.Boolean(object.live) : false };
+    return {
+      live: isSet(object.live) ? globalThis.Boolean(object.live) : false,
+      obsConnected: isSet(object.obsConnected)
+        ? globalThis.Boolean(object.obsConnected)
+        : isSet(object.obs_connected)
+        ? globalThis.Boolean(object.obs_connected)
+        : false,
+    };
   },
 
   toJSON(message: StreamStatus): unknown {
     const obj: any = {};
     if (message.live !== false) {
       obj.live = message.live;
+    }
+    if (message.obsConnected !== false) {
+      obj.obsConnected = message.obsConnected;
     }
     return obj;
   },
@@ -2149,6 +2172,7 @@ export const StreamStatus: MessageFns<StreamStatus> = {
   fromPartial<I extends Exact<DeepPartial<StreamStatus>, I>>(object: I): StreamStatus {
     const message = createBaseStreamStatus();
     message.live = object.live ?? false;
+    message.obsConnected = object.obsConnected ?? false;
     return message;
   },
 };

@@ -67,9 +67,17 @@ func isStreamLive() bool {
 	return resp.OutputActive
 }
 
+func isConnected() bool {
+	lock.Lock()
+	defer lock.Unlock()
+	return c != nil
+}
+
+// publishStreamStatus must not be called with lock held
 func publishStreamStatus(isLive bool) {
 	s := &machinepb.StreamStatus{
-		Live: isLive,
+		Live:         isLive,
+		ObsConnected: isConnected(),
 	}
 
 	// protobuf

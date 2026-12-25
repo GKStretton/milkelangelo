@@ -210,6 +210,8 @@ class SessionStatus(betterproto.Message):
 @dataclass
 class StreamStatus(betterproto.Message):
     live: bool = betterproto.bool_field(1)
+    # whether the backend currently has a websocket connection to OBS
+    obs_connected: bool = betterproto.bool_field(2)
 
 
 @dataclass

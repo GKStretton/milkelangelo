@@ -51,6 +51,7 @@ func connectionListener(host string, sm *session.SessionManager) {
 		lock.Lock()
 		c = nil
 		lock.Unlock()
+		publishStreamStatus(false)
 
 		var err error
 		var newClient *goobs.Client
@@ -75,6 +76,8 @@ func connectionListener(host string, sm *session.SessionManager) {
 			"\tOBSws version: %s\n",
 			resp.ObsVersion, resp.ObsWebSocketVersion,
 		)
+		publishStreamStatus(isStreamLive())
+
 		go c.Listen(func(i interface{}) {
 			err, ok := i.(error)
 			if ok {
@@ -82,7 +85,11 @@ func connectionListener(host string, sm *session.SessionManager) {
 				wsErr, ok := innerErr.(*websocket.CloseError)
 				if ok {
 					fmt.Printf("websocket closed: %v\n", wsErr)
-					publishStreamStatus(false)
+					// drop the dead client now so nothing waits on it. The
+					// disconnected status is published on reconnect.
+					lock.Lock()
+					c = nil
+					lock.Unlock()
 					reconnect <- true
 				} else {
 					fmt.Printf("misc obs error: %v\n", innerErr)

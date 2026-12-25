@@ -278,6 +278,8 @@ typedef struct _machine_SessionStatus {
 
 typedef struct _machine_StreamStatus { 
     bool live;
+    /* whether the backend currently has a websocket connection to OBS */
+    bool obs_connected;
 } machine_StreamStatus;
 
 typedef struct _machine_SystemVialConfiguration_VialsEntry { 
@@ -405,7 +407,7 @@ extern "C" {
 #define machine_StateReport_init_default         {0, 0, _machine_Mode_MIN, _machine_Status_MIN, 0, false, machine_PipetteState_init_default, false, machine_CollectionRequest_init_default, false, machine_MovementDetails_init_default, false, machine_FluidRequest_init_default, false, machine_FluidDetails_init_default, _machine_RinseStatus_MIN, 0, {{NULL}, NULL}}
 #define machine_StateReportList_init_default     {{{NULL}, NULL}}
 #define machine_SessionStatus_init_default       {0, 0, 0, 0, 0}
-#define machine_StreamStatus_init_default        {0}
+#define machine_StreamStatus_init_default        {0, 0}
 #define machine_DispenseMetadataMap_init_default {{{NULL}, NULL}}
 #define machine_DispenseMetadataMap_DispenseMetadataEntry_init_default {{{NULL}, NULL}, false, machine_DispenseMetadata_init_default}
 #define machine_DispenseMetadata_init_default    {0, 0, 0, 0}
@@ -429,7 +431,7 @@ extern "C" {
 #define machine_StateReport_init_zero            {0, 0, _machine_Mode_MIN, _machine_Status_MIN, 0, false, machine_PipetteState_init_zero, false, machine_CollectionRequest_init_zero, false, machine_MovementDetails_init_zero, false, machine_FluidRequest_init_zero, false, machine_FluidDetails_init_zero, _machine_RinseStatus_MIN, 0, {{NULL}, NULL}}
 #define machine_StateReportList_init_zero        {{{NULL}, NULL}}
 #define machine_SessionStatus_init_zero          {0, 0, 0, 0, 0}
-#define machine_StreamStatus_init_zero           {0}
+#define machine_StreamStatus_init_zero           {0, 0}
 #define machine_DispenseMetadataMap_init_zero    {{{NULL}, NULL}}
 #define machine_DispenseMetadataMap_DispenseMetadataEntry_init_zero {{{NULL}, NULL}, false, machine_DispenseMetadata_init_zero}
 #define machine_DispenseMetadata_init_zero       {0, 0, 0, 0}
@@ -503,6 +505,7 @@ extern "C" {
 #define machine_SessionStatus_production_tag     4
 #define machine_SessionStatus_production_id_tag  5
 #define machine_StreamStatus_live_tag            1
+#define machine_StreamStatus_obs_connected_tag   2
 #define machine_SystemVialConfiguration_VialsEntry_key_tag 1
 #define machine_SystemVialConfiguration_VialsEntry_value_tag 2
 #define machine_VialProfile_id_tag               1
@@ -616,7 +619,8 @@ X(a, STATIC,   SINGULAR, UINT64,   production_id,     5)
 #define machine_SessionStatus_DEFAULT NULL
 
 #define machine_StreamStatus_FIELDLIST(X, a) \
-X(a, STATIC,   SINGULAR, BOOL,     live,              1)
+X(a, STATIC,   SINGULAR, BOOL,     live,              1) \
+X(a, STATIC,   SINGULAR, BOOL,     obs_connected,     2)
 #define machine_StreamStatus_CALLBACK NULL
 #define machine_StreamStatus_DEFAULT NULL
 
@@ -817,7 +821,7 @@ extern const pb_msgdesc_t machine_SystemVialConfigurationSnapshot_ProfilesEntry_
 #define machine_MovementDetails_size             25
 #define machine_PipetteState_size                19
 #define machine_SessionStatus_size               28
-#define machine_StreamStatus_size                2
+#define machine_StreamStatus_size                4
 #define machine_SystemVialConfiguration_VialsEntry_size 22
 
 #ifdef __cplusplus

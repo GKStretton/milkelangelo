@@ -190,6 +190,8 @@ message SessionStatus {
 
 message StreamStatus {
 	bool live = 1;
+	// whether the backend currently has a websocket connection to OBS
+	bool obs_connected = 2;
 }
 
 message DispenseMetadataMap {

@@ -1,7 +1,10 @@
+import { useContext, useEffect } from "react";
 import { AppBar, Link, Toolbar, Typography } from "@mui/material";
 import { PrecisionManufacturing, Videocam, VideocamOff, Podcasts, PausePresentation, Circle } from "@mui/icons-material";
 import { useSessionStatus, useStreamStatus } from "../util/hooks";
 import { useGooHealth } from "../util/goo";
+import MqttContext from "../util/mqttContext";
+import { TOPIC_STREAM_STATUS_GET } from "../topics_backend/topics_backend";
 import { NavLink } from "react-router-dom";
 
 // remote control page served by goo's public api
@@ -28,10 +31,38 @@ const nav = (
   </div>
 );
 
+// null healthy means unknown
+function HealthStatus({ name, healthy }: { name: string; healthy: boolean | null }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap" }}>
+      <Circle
+        sx={{
+          fontSize: "0.75rem",
+          marginRight: 0.5,
+          color: healthy === null ? "grey.400" : healthy ? "success.light" : "error.main",
+        }}
+      />
+      <Typography variant="caption" lineHeight={1.4}>
+        {name} {healthy === null ? "?" : healthy ? "OK" : "DOWN"}
+      </Typography>
+    </div>
+  );
+}
+
 export default function Header() {
+  const { client: c } = useContext(MqttContext);
   const streamStatus = useStreamStatus();
   const sessionStatus = useSessionStatus();
   const gooHealthy = useGooHealth();
+
+  // request an initial status, so the header is right on every page
+  useEffect(() => {
+    if (!c || !c.connected) return;
+    c.publish(TOPIC_STREAM_STATUS_GET, "");
+  }, [c?.connected]);
+
+  // goo reports the OBS connection, so the last status is stale if goo is down
+  const obsConnected = gooHealthy && streamStatus ? streamStatus.obsConnected : null;
 
   const sessionId = !sessionStatus
     ? "UNKOWN"
@@ -65,13 +96,10 @@ export default function Header() {
 
         {nav}
 
-        <Circle
-          fontSize="small"
-          sx={{ margin: 1, color: gooHealthy === null ? "grey.400" : gooHealthy ? "success.light" : "error.main" }}
-        />
-        <Typography variant="h6" marginRight="1.5rem">
-          {gooHealthy === null ? "GOO ?" : gooHealthy ? "GOO OK" : "GOO DOWN"}
-        </Typography>
+        <div style={{ marginRight: "1.5rem" }}>
+          <HealthStatus name="GOO" healthy={gooHealthy} />
+          <HealthStatus name="OBS" healthy={obsConnected} />
+        </div>
 
         {sessionStatus?.complete === false && sessionStatus?.paused === false && (
           <>
