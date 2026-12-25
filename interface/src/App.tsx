@@ -2,7 +2,6 @@ import { CssBaseline } from "@mui/material";
 import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
 import "./App.css";
 import KeyPressHandler from "./KeyPressHandler";
-import CleaningPage from "./components/CleaningPage";
 import ContentPage from "./components/ContentPage";
 import DevPage from "./components/DevPage";
 import { ErrorManager } from "./components/ErrorManager";
@@ -26,7 +25,6 @@ function App() {
 						<Header />
 						<Routes>
 							<Route path="/" element={<DevPage />} />
-							<Route path="/cleaning" element={<CleaningPage />} />
 							<Route path="/content" element={<ContentPage />} />
 							<Route path="/config" element={<ConfigPage />} />
 							<Route path="/manual" element={<ManualPage />} />

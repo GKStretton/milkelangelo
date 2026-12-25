@@ -13,9 +13,6 @@ const nav = (
     <NavLink color="inherit" to="/" style={{marginRight:"1rem"}}>
       <Typography display="inline" variant="h6" marginRight="1rem">Dev</Typography>
     </NavLink>
-    <NavLink color="inherit" to="/cleaning" style={{marginRight:"1rem"}}>
-      <Typography display="inline" variant="h6">Cleaning</Typography>
-    </NavLink>
     <NavLink color="inherit" to="/content" style={{marginRight:"1rem"}}>
       <Typography display="inline" variant="h6">Content</Typography>
     </NavLink>
