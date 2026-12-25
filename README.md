@@ -2,7 +2,7 @@
 
 _Previously "A Study of Light"_
 
-This is the monorepo for [Milkelangelo](https://www.youtube.com/@StudyOfLight).
+This is the monorepo for [Milkelangelo](https://www.youtube.com/@Milkelangelo).
 
 - 3d files
 - Firmware

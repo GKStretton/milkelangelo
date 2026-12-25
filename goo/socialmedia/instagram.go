@@ -101,7 +101,7 @@ func getInstagramUrlFromMediaId(mediaID string) (string, error) {
 	return "https://www.instagram.com/p/" + shortenedID + "/", nil
 }
 
-const defaultInstagramUsername = "astudyoflight_"
+const defaultInstagramUsername = "milkelangelo_"
 
 // RefreshInstagramCreds logs in interactively (username, password, and 2FA code
 // if required) and saves the session to the kv store for newInstagramManager.

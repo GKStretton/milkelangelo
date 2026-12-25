@@ -11,7 +11,7 @@ import (
 	"github.com/nicklaw5/helix/v2"
 )
 
-const channelName = "studyoflight"
+const channelName = "milkelangelo_"
 const channelId = "807784320"
 
 type TwitchApi struct {

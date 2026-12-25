@@ -96,7 +96,7 @@ def build_twitch_block(pos, duration):
     )
     clips.append(
         TextClip(
-            "twitch.tv/StudyOfLight",
+            "twitch.tv/milkelangelo_",
             # color=twitch_color,
             font_size=70,
             font=PIXEL_FONT
