@@ -4,13 +4,15 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 
+#include "secrets.h"  // gitignored: copy from secrets.h.example
+
 #define STEP_PIN 2
 #define DIR_PIN 0
 #define SLEEP_PIN 19
 #define E_STOP_PIN 27
 
-const char *WIFI_SSID = "TP-Link_8A2C";
-const char *WIFI_PASSWORD = "85118010";
+const char *WIFI_SSID = SECRET_WIFI_SSID;
+const char *WIFI_PASSWORD = SECRET_WIFI_PASSWORD;
 
 const char *MQTT_BROKER = "192.168.1.102";
 const int MQTT_PORT = 1883;

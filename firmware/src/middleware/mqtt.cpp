@@ -4,11 +4,12 @@
 #include <Preferences.h>
 #include <esp_system.h>
 #include "../extras/nanopb/pb_encode.h"
+#include "../secrets.h" // gitignored: copy from secrets.h.example
 
 namespace Mqtt {
 	namespace {
-		const char *WIFI_SSID = "TP-Link_8A2C";
-		const char *WIFI_PASSWORD = "85118010";
+		const char *WIFI_SSID = SECRET_WIFI_SSID;
+		const char *WIFI_PASSWORD = SECRET_WIFI_PASSWORD;
 
 		const char *MQTT_BROKER = "192.168.1.102";
 		const int MQTT_PORT = 1883;
