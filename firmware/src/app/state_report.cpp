@@ -81,6 +81,11 @@ static void updateStateReport(State *s) {
 		stateReport.movement_details.target_yaw_deg = s->target_yaw;
 		hasChanged = true;
 	}
+
+	if (stateReport.rinse_status != s->rinseStatus) {
+		stateReport.rinse_status = s->rinseStatus;
+		hasChanged = true;
+	}
 }
 
 void StateReport_Update(State *s) {

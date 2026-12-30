@@ -77,6 +77,8 @@ struct State {
 	bool overrideCalibrationBlock;
 
 	unsigned long lastDataUpdate;
+
+	machine_RinseStatus rinseStatus;
 };
 
 State CreateStateObject();

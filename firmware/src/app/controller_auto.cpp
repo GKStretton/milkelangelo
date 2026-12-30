@@ -65,6 +65,16 @@ void Controller::autoUpdate(State *s) {
 
 	s->ringStepper.moveTo(s->ringStepper.UnitToPosition(s->target_ring));
 
+	if (s->rinseStatus != machine_RinseStatus_RINSE_COMPLETE) {
+		Logger::Debug("Rinse in progress...");
+		StateReport_SetStatus(machine_Status_RINSING_PIPETTE);
+
+		Status status = evaluateRinse(s);
+		if (status != SUCCESS) {
+			return;
+		}
+	}
+
 	// No dye
 	if (DO_DYE_COLLECTION && (s->pipetteState.spent || s->collectionInProgress)) {
 		if (s->collectionRequest.requestCompleted) {

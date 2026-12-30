@@ -54,6 +54,7 @@ void State::ClearState() {
 	this->ik_target_z = String(IK_Z_LEVEL_MM).toFloat();
 
 	this->overrideCalibrationBlock = false;
+	this->rinseStatus = machine_RinseStatus_RINSE_COMPLETE;
 
 	StateReport_SetMode(machine_Mode_UNDEFINED_MODE);
 	StateReport_Update(this);
@@ -94,5 +95,6 @@ State CreateStateObject() {
 		startup_counter: 0,
 		overrideCalibrationBlock: false,
 		lastDataUpdate: 0,
+		rinseStatus: machine_RinseStatus_RINSE_COMPLETE,
 	};
 }

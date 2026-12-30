@@ -213,6 +213,14 @@ void topicHandler(String topic, String payload)
 			Logger::Info("Cannot dispense because already spent");
 		}
 	}
+	else if (topic == TOPIC_RINSE) {
+		if (s.rinseStatus == machine_RinseStatus_RINSE_COMPLETE) {
+			s.rinseStatus = machine_RinseStatus_RINSE_REQUESTED;
+			Logger::Info("requested rinse");
+		} else {
+			Logger::Error("Cannot request rinse because rinseStatus is not complete: " + String(s.rinseStatus));
+		}
+	}
 	else if (topic == TOPIC_GOTO_NODE)
 	{
 		long num = payload.toInt();
