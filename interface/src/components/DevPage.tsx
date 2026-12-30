@@ -1,4 +1,5 @@
 import { Grid } from "@mui/material";
+import CameraFeeds from "./CameraFeeds";
 import ControlGroup from "./ControlGroup";
 import StateReport from "./StateReport";
 import TopCamPlayer from "./TopCamPlayer";
@@ -37,12 +38,14 @@ export default function DevPage() {
 				justifyContent="flex-start"
 				sx={{ marginLeft: "auto" }}
 			>
-				<Grid item xs={12} sm={6} justifyContent="center" alignItems="center">
-					<TopCamPlayer url={webrtc_url} />
-				</Grid>
-				<Grid item xs={12} sm={6} justifyContent="center" alignItems="center">
-					<VideoPlayer url={`${webrtc_url}/front-cam-crop/`} name="front" />
-				</Grid>
+				<CameraFeeds>
+					<Grid item xs={12} sm={6} justifyContent="center" alignItems="center">
+						<TopCamPlayer url={webrtc_url} />
+					</Grid>
+					<Grid item xs={12} sm={6} justifyContent="center" alignItems="center">
+						<VideoPlayer url={`${webrtc_url}/front-cam-crop/`} name="front" />
+					</Grid>
+				</CameraFeeds>
 			</Grid>
 		</Grid>
 	);

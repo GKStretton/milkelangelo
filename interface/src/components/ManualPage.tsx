@@ -32,6 +32,7 @@ import {
 } from "../topics_firmware/topics_firmware";
 import { useStateReport } from "../util/hooks";
 import MqttContext from "../util/mqttContext";
+import CameraFeeds from "./CameraFeeds";
 import TopCamPlayer from "./TopCamPlayer";
 
 // Matches setMaxSpeed() in firmware initSteppers (steps/sec)
@@ -309,7 +310,9 @@ export default function ManualPage() {
 
 			<Stack direction="row" flexWrap="wrap" gap={2} alignItems="flex-start">
 				<div style={{ width: 500, maxWidth: "100%" }}>
-					<TopCamPlayer url={webrtc_url} centerLines angleGuide />
+					<CameraFeeds>
+						<TopCamPlayer url={webrtc_url} centerLines angleGuide />
+					</CameraFeeds>
 				</div>
 				<Stack spacing={2}>
 					<FormControl size="small" sx={{ width: 380 }}>

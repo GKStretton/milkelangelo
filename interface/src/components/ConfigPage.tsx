@@ -2,6 +2,7 @@ import { useContext, useState, useEffect, useCallback } from 'react';
 import './ConfigPage.css';
 import MqttContext from '../util/mqttContext';
 import { Typography, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, Paper } from '@mui/material';
+import CameraFeeds from './CameraFeeds';
 import VideoPlayer from './VideoPlayer';
 import { TOPIC_KV_GET, TOPIC_KV_SET, TOPIC_KV_GET_RESP, TOPIC_KV_SET_RESP } from '../topics_backend/topics_backend';
 
@@ -265,21 +266,23 @@ function ConfigPage() {
         </div>
 
         <div className="crop-container" style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <VideoPlayer
-            url={CAMERA_CHOICES[selectedCamera].streamUrl}
-            name={`crop-${selectedCamera}`}
-            handleClick={handleVideoClick}
-            renderOverlay={renderCropOverlay}
-            onVideoLoad={(videoElement: HTMLVideoElement) => {
-              // Set video dimensions when video loads
-              if (videoElement.videoWidth && videoElement.videoHeight) {
-                setVideoDimensions({
-                  width: videoElement.videoWidth,
-                  height: videoElement.videoHeight
-                });
-              }
-            }}
-          />
+          <CameraFeeds>
+            <VideoPlayer
+              url={CAMERA_CHOICES[selectedCamera].streamUrl}
+              name={`crop-${selectedCamera}`}
+              handleClick={handleVideoClick}
+              renderOverlay={renderCropOverlay}
+              onVideoLoad={(videoElement: HTMLVideoElement) => {
+                // Set video dimensions when video loads
+                if (videoElement.videoWidth && videoElement.videoHeight) {
+                  setVideoDimensions({
+                    width: videoElement.videoWidth,
+                    height: videoElement.videoHeight
+                  });
+                }
+              }}
+            />
+          </CameraFeeds>
         </div>
       </Paper>
     </div>

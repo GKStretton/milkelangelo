@@ -19,6 +19,17 @@ export class WebRTCReceiver {
     this.start(`${url}ws`);
   }
 
+  // Permanently stop receiving and release the connection.
+  close() {
+    this.terminated = true;
+    this.clearDisconnectedTimeout();
+    this.clearRestartTimeout();
+    this.ws?.close();
+    this.ws = null;
+    this.pc?.close();
+    this.pc = null;
+  }
+
   start(url: string) {
     console.log('connecting');
 
@@ -152,6 +163,13 @@ export class WebRTCReceiver {
     }
   }
 
+  clearRestartTimeout() {
+    if (this.restartTimeout !== null) {
+      window.clearTimeout(this.restartTimeout);
+      this.restartTimeout = null;
+    }
+  }
+
   scheduleRestart(url: string) {
     if (this.terminated) {
       return;
@@ -169,6 +187,8 @@ export class WebRTCReceiver {
       this.pc = null;
     }
 
+    // Closing the socket above re-enters here via onclose; keep one timer only
+    this.clearRestartTimeout();
     this.restartTimeout = window.setTimeout(() => {
       this.restartTimeout = null;
       this.start(url);

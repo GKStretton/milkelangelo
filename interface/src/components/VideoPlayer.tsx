@@ -16,6 +16,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, name, handleClick, rende
 
   useEffect(() => {
     const receiver = new WebRTCReceiver(url, name);
+    return () => receiver.close();
   }, [url, name]);
 
   useEffect(() => {
